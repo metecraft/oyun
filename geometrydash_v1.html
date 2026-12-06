@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Geometry Dash - Minecraft Wave Mode</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      background: #070913;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      outline: none;
+    }
+    #ui {
+      position: fixed;
+      top: 18px;
+      left: 22px;
+      right: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 30;
+      gap: 12px;
+    }
+    .stats {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: clamp(19px, 2.2vw, 26px);
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-shadow: 0 0 14px rgba(0, 240, 255, 0.85), 0 3px 0 #050814;
+    }
+    #bestText {
+      font-size: clamp(13px, 1.4vw, 17px);
+      color: #e2e8f0;
+      text-shadow: 0 2px 0 #050814;
+    }
+    #coinText {
+      font-size: clamp(15px, 1.7vw, 20px);
+      color: #ffd166;
+      text-shadow: 0 0 12px rgba(255, 209, 102, 0.75), 0 2px 0 #050814;
+    }
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .status-badge {
+      display: none;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: clamp(13px, 1.4vw, 16px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      width: fit-content;
+    }
+    .status-badge.active {
+      display: inline-block;
+    }
+    #ghostStatus {
+      background: rgba(56, 189, 248, 0.22);
+      border: 2px solid #7dd3fc;
+      color: #e0f2fe;
+      box-shadow: 0 0 16px rgba(125, 211, 252, 0.65);
+    }
+    #magnetStatus {
+      background: rgba(244, 114, 182, 0.22);
+      border: 2px solid #f472b6;
+      color: #fce7f3;
+      box-shadow: 0 0 16px rgba(244, 114, 182, 0.65);
+    }
+    #cornerDiff {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .diff-btn {
+      background: rgba(10, 15, 35, 0.88);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      color: #e2e8f0;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: clamp(12px, 1.25vw, 14px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+    .diff-btn:active {
+      transform: scale(0.96);
+    }
+    .diff-btn[data-diff="soft"].active {
+      border-color: #80ed99;
+      color: #80ed99;
+      box-shadow: 0 0 14px rgba(128, 237, 153, 0.65);
+    }
+    .diff-btn[data-diff="easy"].active {
+      border-color: #06d6a0;
+      color: #06d6a0;
+      box-shadow: 0 0 14px rgba(6, 214, 160, 0.65);
+    }
+    .diff-btn[data-diff="medium"].active {
+      border-color: #00f0ff;
+      color: #00f0ff;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.65);
+    }
+    .diff-btn[data-diff="hard"].active {
+      border-color: #ff2a85;
+      color: #ff2a85;
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.65);
+    }
+    .diff-btn[data-diff="extreme"].active {
+      border-color: #ffbe0b;
+      color: #ffbe0b;
+      background: rgba(255, 10, 84, 0.25);
+      box-shadow: 0 0 18px rgba(255, 190, 11, 0.8), 0 0 28px rgba(255, 10, 84, 0.65);
+    }
+    #soundBtn {
+      border-color: rgba(216, 150, 255, 0.65);
+      color: #ffffff;
+    }
+    #magnetBtn {
+      border-color: rgba(244, 114, 182, 0.45);
+      color: #94a3b8;
+    }
+    #magnetBtn.ready {
+      border-color: #f472b6;
+      color: #fce7f3;
+      background: rgba(244, 114, 182, 0.25);
+      box-shadow: 0 0 16px rgba(244, 114, 182, 0.75);
+    }
+    #ghostBtn {
+      border-color: rgba(125, 211, 252, 0.45);
+      color: #94a3b8;
+    }
+    #ghostBtn.ready {
+      border-color: #7dd3fc;
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.25);
+      box-shadow: 0 0 16px rgba(125, 211, 252, 0.75);
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 9, 19, 0.52);
+      backdrop-filter: blur(3px);
+      text-align: center;
+      cursor: pointer;
+      z-index: 20;
+      transition: opacity 0.2s ease;
+    }
+    #overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #newRecordBadge {
+      display: none;
+      padding: 8px 24px;
+      border-radius: 999px;
+      background: rgba(255, 190, 11, 0.2);
+      border: 2.5px solid #ffbe0b;
+      color: #ffbe0b;
+      font-size: clamp(16px, 2.6vw, 24px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-shadow: 0 0 16px rgba(255, 190, 11, 0.95);
+      box-shadow: 0 0 26px rgba(255, 190, 11, 0.55);
+      margin-bottom: 14px;
+      animation: badgePop 0.85s infinite alternate ease-in-out;
+    }
+    #newRecordBadge.show {
+      display: inline-block;
+    }
+    @keyframes badgePop {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+    h1 {
+      font-size: clamp(38px, 6.5vw, 76px);
+      color: #00f0ff;
+      text-shadow: 0 0 24px #00f0ff, 0 0 48px #0066ff, 0 5px 0 #050814;
+      margin-bottom: 14px;
+      letter-spacing: 4px;
+    }
+    p {
+      font-size: clamp(16px, 2.2vw, 24px);
+      color: #f1f5f9;
+      margin-bottom: 10px;
+      padding: 0 18px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+    .pulse {
+      margin-top: 22px;
+      font-size: clamp(17px, 2.3vw, 26px);
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 0 16px rgba(216, 150, 255, 0.9), 0 3px 0 #050814;
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.88; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div class="stats">
+      <div id="scoreText">SKOR: 0m</div>
+      <div id="coinText">PARA: 0</div>
+      <div id="bestText">REKOR (ORTA): 0m</div>
+      <div class="status-row">
+        <div id="magnetStatus" class="status-badge">MIKNATIS: 25s</div>
+        <div id="ghostStatus" class="status-badge">HAYALET: 20s</div>
+      </div>
+    </div>
+    <div id="cornerDiff">
+      <button class="diff-btn" type="button" data-diff="soft">YUMUŞAK</button>
+      <button class="diff-btn" type="button" data-diff="easy">KOLAY</button>
+      <button class="diff-btn active" type="button" data-diff="medium">ORTA</button>
+      <button class="diff-btn" type="button" data-diff="hard">ZOR</button>
+      <button class="diff-btn" type="button" data-diff="extreme">EXTREME</button>
+      <button class="diff-btn" type="button" id="magnetBtn">MIKNATIS AL (30)</button>
+      <button class="diff-btn" type="button" id="ghostBtn">HAYALET AL (40)</button>
+      <button class="diff-btn" type="button" id="soundBtn">SES: AÇIK</button>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <div id="newRecordBadge">YENI REKOR!</div>
+    <h1 id="titleText">WAVE MODE</h1>
+    <p id="subText">Yoldaki paraları topla • 30 Para: Mıknatıs (25s) • 40 Para: Hayalet (20s)</p>
+    <div class="pulse">[ Başlamak için Ekrana Bas veya SPACE Tuşuna Bas ]</div>
+  </div>
+
+  <canvas id="gameCanvas" tabindex="0"></canvas>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreText = document.getElementById('scoreText');
+    const coinText = document.getElementById('coinText');
+    const bestText = document.getElementById('bestText');
+    const magnetStatus = document.getElementById('magnetStatus');
+    const ghostStatus = document.getElementById('ghostStatus');
+    const magnetBtn = document.getElementById('magnetBtn');
+    const ghostBtn = document.getElementById('ghostBtn');
+    const overlay = document.getElementById('overlay');
+    const newRecordBadge = document.getElementById('newRecordBadge');
+    const titleText = document.getElementById('titleText');
+    const subText = document.getElementById('subText');
+    const diffBtns = document.querySelectorAll('.diff-btn[data-diff]');
+    const soundBtn = document.getElementById('soundBtn');
+
+    const MAGNET_COST = 30;
+    const MAGNET_DURATION_SEC = 25;
+    const MAGNET_RADIUS = 340;
+
+    const GHOST_COST = 40;
+    const GHOST_DURATION_SEC = 20;
+
+    let width, height;
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // --- SES VE ARKA PLAN MELODİ SİSTEMİ (Web Audio API) ---
+    let audioCtx = null;
+    let soundEnabled = true;
+    let musicTimer = 0;
+    let musicStep = 0;
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function playTone(freqStart, freqEnd, duration, type = 'triangle', volume = 0.08) {
+      try {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx || audioCtx.state !== 'running') return;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd) {
+          osc.frequency.exponentialRampToValueAtTime(freqEnd, now + duration);
+        }
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.01);
+      } catch (e) {}
+    }
+
+    function playTurnSound(goingUp) {
+      playTone(goingUp ? 340 : 500, goingUp ? 620 : 250, 0.065, 'triangle', 0.085);
+    }
+
+    function playCoinSound() {
+      playTone(987.77, 1318.5, 0.085, 'sine', 0.095);
+    }
+
+    function playMagnetSound() {
+      playTone(300, 720, 0.18, 'sawtooth', 0.07);
+      setTimeout(() => playTone(520, 960, 0.18, 'sine', 0.09), 70);
+    }
+
+    function playGhostSound() {
+      playTone(440, 880, 0.22, 'sine', 0.12);
+      setTimeout(() => playTone(660, 1174.66, 0.24, 'triangle', 0.1), 90);
+    }
+
+    function playCrashSound() {
+      playTone(165, 28, 0.36, 'sawtooth', 0.2);
+    }
+
+    function playRecordFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        setTimeout(() => playTone(n, null, 0.14, 'triangle', 0.11), idx * 75);
+      });
+    }
+
+    const MELODY_NOTES = [
+      440, 0, 523.25, 659.25, 587.33, 523.25, 493.88, 523.25,
+      659.25, 0, 783.99, 659.25, 587.33, 523.25, 440, 493.88
+    ];
+    const BASS_NOTES = [110, 110, 130.81, 130.81, 146.83, 146.83, 164.81, 146.83];
+
+    function playMusicStep(step) {
+      const pitchMult = currentDiff === 'extreme' ? 1.18 : currentDiff === 'soft' ? 0.85 : currentDiff === 'easy' ? 0.92 : 1.0;
+      const volMult = currentDiff === 'soft' ? 0.72 : 1.0;
+      const bassFreq = BASS_NOTES[step % BASS_NOTES.length] * pitchMult;
+      playTone(bassFreq, null, 0.14, 'sawtooth', 0.042 * volMult);
+
+      const leadFreq = MELODY_NOTES[step % MELODY_NOTES.length];
+      if (leadFreq > 0) {
+        playTone(leadFreq * pitchMult, null, 0.11, 'square', 0.026 * volMult);
+      }
+    }
+
+    const DIFFICULTIES = {
+      soft: {
+        name: 'YUMUŞAK',
+        baseSpeed: 280,
+        maxBonus: 150,
+        startGap: 370,
+        minGap: 230,
+        shrink: 0.22,
+        slopes: [-0.45, -0.25, 0, 0.25, 0.45],
+        obsChance: 0.06
+      },
+      easy: {
+        name: 'KOLAY',
+        baseSpeed: 360,
+        maxBonus: 220,
+        startGap: 320,
+        minGap: 185,
+        shrink: 0.45,
+        slopes: [-0.75, -0.5, 0, 0.5, 0.75],
+        obsChance: 0.14
+      },
+      medium: {
+        name: 'ORTA',
+        baseSpeed: 460,
+        maxBonus: 320,
+        startGap: 280,
+        minGap: 145,
+        shrink: 0.7,
+        slopes: [-1, -0.75, 0, 0.75, 1],
+        obsChance: 0.28
+      },
+      hard: {
+        name: 'ZOR',
+        baseSpeed: 580,
+        maxBonus: 380,
+        startGap: 245,
+        minGap: 122,
+        shrink: 0.9,
+        slopes: [-1, -0.85, -0.6, 0.6, 0.85, 1],
+        obsChance: 0.42
+      },
+      extreme: {
+        name: 'EXTREME',
+        baseSpeed: 740,
+        maxBonus: 480,
+        startGap: 195,
+        minGap: 92,
+        shrink: 1.35,
+        slopes: [-1.15, -1, -0.85, 0.85, 1, 1.15],
+        obsChance: 0.58
+      }
+    };
+
+    let currentDiff = 'medium';
+    let bestScores = { soft: 0, easy: 0, medium: 0, hard: 0, extreme: 0 };
+    let coins = 0;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('gd_wave_best_modes') || '{}');
+      bestScores = {
+        soft: saved.soft || 0,
+        easy: saved.easy || 0,
+        medium: saved.medium || 0,
+        hard: saved.hard || 0,
+        extreme: saved.extreme || 0
+      };
+    } catch (e) {}
+
+    try {
+      const savedCoins = parseInt(localStorage.getItem('gd_wave_coins') || '0', 10);
+      if (!Number.isNaN(savedCoins) && savedCoins > 0) coins = savedCoins;
+    } catch (e) {}
+
+    function saveCoins() {
+      try {
+        localStorage.setItem('gd_wave_coins', String(coins));
+      } catch (e) {}
+    }
+
+    let state = 'START';
+    let isHolding = false;
+    let lastHoldState = false;
+    let distanceMeters = 0;
+    let ghostTimer = 0;
+    let magnetTimer = 0;
+    let hitCooldown = 0;
+    let outOfBoundsInGhost = false;
+    let lastTouchTime = 0;
+
+    const player = {
+      x: 0,
+      y: 0,
+      radius: 9,
+      angle: 0
+    };
+
+    let currentSpeed = DIFFICULTIES[currentDiff].baseSpeed;
+    const STEP_X = 95;
+
+    let segments = [];
+    let obstacles = [];
+    let coinItems = [];
+    let trail = [];
+    let particles = [];
+    let shakeTime = 0;
+    let lastGenX = 0;
+    let lastCenterY = 0;
+
+    // --- BÜYÜK MİNECRAFT ARKA PLAN SİSTEMİ ---
+    const MC_TILE = 72;
+    let mcScrollX = 0;
+    let mcBlocks = [];
+
+    function initMcBg() {
+      mcBlocks = [];
+      const cols = Math.ceil(width / MC_TILE) + 4;
+      const rows = Math.ceil(height / MC_TILE) + 2;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const rnd = Math.random();
+          let type = 'stone';
+          if (r <= 1) type = rnd > 0.35 ? 'sky' : 'cloud';
+          else if (r === 2) type = 'grass';
+          else if (r <= 4) type = rnd > 0.15 ? 'dirt' : 'ore_coal';
+          else if (rnd < 0.1) type = 'ore_diamond';
+          else if (rnd < 0.2) type = 'ore_gold';
+          else if (rnd < 0.3) type = 'ore_redstone';
+
+          mcBlocks.push({
+            col: c,
+            row: r,
+            type
+          });
+        }
+      }
+    }
+    initMcBg();
+
+    function drawMcTile(x, y, size, blk, isNether) {
+      const p = size / 8;
+      if (!isNether) {
+        if (blk.type === 'sky') {
+          ctx.fillStyle = '#4da6ff';
+          ctx.fillRect(x, y, size, size);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(x + p, y + p, p * 2, p * 2);
+        } else if (blk.type === 'cloud') {
+          ctx.fillStyle = '#eef6ff';
+          ctx.fillRect(x, y, size, size);
+          ctx.fillStyle = '#c5ddf5';
+          ctx.fillRect(x, y + p * 5, size, p * 3);
+        } else if (blk.type === 'grass') {
+          ctx.fillStyle = '#79553a';
+          ctx.fillRect(x, y, size, size);
+          ctx.fillStyle = '#5da130';
+          ctx.fillRect(x, y, size, p * 3);
+          ctx.fillStyle = '#73bd3e';
+          ctx.fillRect(x + p, y, p * 2, p);
+          ctx.fillRect(x + p * 5, y, p * 2, p);
+          ctx.fillStyle = '#4a8522';
+          ctx.fillRect(x + p * 2, y + p * 2, p * 2, p * 2);
+          ctx.fillRect(x + p * 6, y + p * 2, p, p * 2);
+        } else if (blk.type === 'dirt') {
+          ctx.fillStyle = '#79553a';
+          ctx.fillRect(x, y, size, size);
+          ctx.fillStyle = '#63432b';
+          ctx.fillRect(x + p, y + p * 2, p * 2, p * 2);
+          ctx.fillRect(x + p * 5, y + p * 5, p * 2, p);
+          ctx.fillStyle = '#8a6345';
+          ctx.fillRect(x + p * 4, y + p, p * 2, p);
+        } else {
+          ctx.fillStyle = '#5a5e66';
+          ctx.fillRect(x, y, size, size);
+          ctx.fillStyle = '#474a52';
+          ctx.fillRect(x + p, y + p, p * 2, p);
+          ctx.fillRect(x + p * 4, y + p * 5, p * 3, p);
+          ctx.fillStyle = '#6e727a';
+          ctx.fillRect(x + p * 5, y + p * 2, p * 2, p);
+
+          if (blk.type === 'ore_diamond') {
+            ctx.fillStyle = '#38e8ff';
+            ctx.fillRect(x + p * 2, y + p * 2, p * 2, p * 2);
+            ctx.fillRect(x + p * 5, y + p * 4, p * 2, p);
+          } else if (blk.type === 'ore_gold') {
+            ctx.fillStyle = '#ffd026';
+            ctx.fillRect(x + p * 2, y + p * 3, p * 2, p * 2);
+            ctx.fillRect(x + p * 4, y + p, p * 2, p);
+          } else if (blk.type === 'ore_redstone') {
+            ctx.fillStyle = '#ff2424';
+            ctx.fillRect(x + p * 2, y + p * 2, p, p * 2);
+            ctx.fillRect(x + p * 5, y + p * 4, p * 2, p * 2);
+          } else if (blk.type === 'ore_coal') {
+            ctx.fillStyle = '#26282e';
+            ctx.fillRect(x + p * 3, y + p * 3, p * 2, p * 2);
+          }
+        }
+      } else {
+        ctx.fillStyle = '#3d1118';
+        ctx.fillRect(x, y, size, size);
+        ctx.fillStyle = '#591822';
+        ctx.fillRect(x + p, y + p, p * 6, p * 2);
+        ctx.fillRect(x + p, y + p * 4, p * 6, p * 2);
+        ctx.fillStyle = '#26080d';
+        ctx.fillRect(x, y + p * 3, size, p);
+        ctx.fillRect(x, y + p * 6, size, p);
+        if (blk.type === 'ore_gold' || blk.type === 'ore_redstone') {
+          ctx.fillStyle = '#ffae00';
+          ctx.fillRect(x + p * 3, y + p * 2, p * 2, p * 2);
+        }
+      }
+
+      ctx.fillStyle = 'rgba(5, 8, 18, 0.5)';
+      ctx.fillRect(x, y, size, size);
+    }
+
+    function drawEndRod() {
+      const isGhost = ghostTimer > 0;
+      const isMagnet = magnetTimer > 0;
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+      ctx.scale(1.55, 1.55);
+
+      if (isGhost) {
+        ctx.globalAlpha = 0.62;
+        ctx.shadowColor = '#7dd3fc';
+        ctx.shadowBlur = 28;
+      } else if (isMagnet) {
+        ctx.shadowColor = '#f472b6';
+        ctx.shadowBlur = 26;
+      } else {
+        ctx.shadowColor = '#d896ff';
+        ctx.shadowBlur = 22;
+      }
+
+      ctx.fillStyle = isGhost ? '#7dd3fc' : isMagnet ? '#f472b6' : '#8b6fa8';
+      ctx.fillRect(-16, -4.5, 4, 9);
+
+      ctx.fillStyle = isGhost ? '#e0f2fe' : '#f3e5ff';
+      ctx.fillRect(-12, -2.5, 22, 5);
+
+      ctx.fillStyle = isGhost ? '#38bdf8' : isMagnet ? '#ec4899' : '#c792ea';
+      ctx.fillRect(-10, -2.5, 4, 2);
+      ctx.fillRect(-2, 0.5, 5, 2);
+      ctx.fillRect(4, -2.5, 3, 2);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(10, -3.5, 5, 7);
+
+      ctx.strokeStyle = isGhost ? '#bae6fd' : '#e0aaff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(10, -3.5, 5, 7);
+
+      ctx.restore();
+    }
+
+    function drawCoins() {
+      for (const c of coinItems) {
+        if (c.collected) continue;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+
+        const outerR = c.isGold ? 13 : 10;
+        const innerR = c.isGold ? 8 : 6;
+        const glowColor = c.isGold ? '#ffbe0b' : '#ffd166';
+
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = c.isGold ? 18 : 12;
+
+        ctx.fillStyle = c.isGold ? '#ffbe0b' : '#ffd166';
+        ctx.strokeStyle = '#fff3b0';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    function updateBestLabel() {
+      const label = DIFFICULTIES[currentDiff].name;
+      bestText.textContent = `REKOR (${label}): ${bestScores[currentDiff]}m`;
+    }
+
+    function updatePowerupUI() {
+      coinText.textContent = `PARA: ${coins}`;
+
+      const canBuyMagnet = coins >= MAGNET_COST && magnetTimer <= 0;
+      magnetBtn.classList.toggle('ready', canBuyMagnet);
+      if (magnetTimer > 0) {
+        magnetBtn.textContent = `MIKNATIS AKTİF (${Math.ceil(magnetTimer)}s)`;
+        magnetStatus.classList.add('active');
+        magnetStatus.textContent = `MIKNATIS: ${Math.ceil(magnetTimer)}s`;
+      } else {
+        magnetBtn.textContent = `MIKNATIS AL (${MAGNET_COST})`;
+        magnetStatus.classList.remove('active');
+      }
+
+      const canBuyGhost = coins >= GHOST_COST && ghostTimer <= 0;
+      ghostBtn.classList.toggle('ready', canBuyGhost);
+      if (ghostTimer > 0) {
+        ghostBtn.textContent = `HAYALET AKTİF (${Math.ceil(ghostTimer)}s)`;
+        ghostStatus.classList.add('active');
+        ghostStatus.textContent = outOfBoundsInGhost
+          ? `HAYALET: ${Math.ceil(ghostTimer)}s (HARİTA DIŞI • PARA YOK)`
+          : `HAYALET: ${Math.ceil(ghostTimer)}s (ÖLÜMSÜZ)`;
+      } else {
+        ghostBtn.textContent = `HAYALET AL (${GHOST_COST})`;
+        ghostStatus.classList.remove('active');
+      }
+    }
+
+    function buyMagnetMode() {
+      if (coins < MAGNET_COST || magnetTimer > 0) return;
+      coins -= MAGNET_COST;
+      saveCoins();
+      magnetTimer = MAGNET_DURATION_SEC;
+      playMagnetSound();
+      spawnSparks(player.x, player.y, 24, 1.0, true);
+      updatePowerupUI();
+    }
+
+    function buyGhostMode() {
+      if (coins < GHOST_COST || ghostTimer > 0) return;
+      coins -= GHOST_COST;
+      saveCoins();
+      ghostTimer = GHOST_DURATION_SEC;
+      playGhostSound();
+      spawnSparks(player.x, player.y, 28, 1.1, false);
+      updatePowerupUI();
+    }
+
+    updateBestLabel();
+    updatePowerupUI();
+
+    function spawnCoinCluster(x, centerY, gap) {
+      const safeMargin = Math.max(24, gap * 0.28);
+      const baseY = Math.max(safeMargin, Math.min(height - safeMargin, centerY));
+      const roll = Math.random();
+
+      if (roll < 0.42) {
+        const count = 4 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < count; i++) {
+          const offsetY = Math.sin(i * 0.9) * Math.min(28, gap * 0.16);
+          coinItems.push({
+            x: x + i * 32,
+            y: Math.max(24, Math.min(height - 24, baseY + offsetY)),
+            isGold: true,
+            collected: false
+          });
+        }
+      } else {
+        coinItems.push({
+          x,
+          y: baseY,
+          isGold: false,
+          collected: false
+        });
+        if (Math.random() < 0.45) {
+          coinItems.push({
+            x: x + 36,
+            y: Math.max(24, Math.min(height - 24, baseY + (Math.random() > 0.5 ? 20 : -20))),
+            isGold: false,
+            collected: false
+          });
+        }
+      }
+    }
+
+    function resetGame() {
+      const cfg = DIFFICULTIES[currentDiff];
+      distanceMeters = 0;
+      ghostTimer = 0;
+      magnetTimer = 0;
+      hitCooldown = 0;
+      outOfBoundsInGhost = false;
+      currentSpeed = cfg.baseSpeed;
+      lastHoldState = false;
+      musicTimer = 0;
+      musicStep = 0;
+      newRecordBadge.classList.remove('show');
+      player.x = Math.min(220, width * 0.22);
+      player.y = height / 2;
+      player.angle = 0;
+
+      segments = [];
+      obstacles = [];
+      coinItems = [];
+      trail = [{ x: player.x, y: player.y }];
+      particles = [];
+      shakeTime = 0;
+
+      lastGenX = 0;
+      lastCenterY = height / 2;
+      const startGap = Math.min(cfg.startGap, height * 0.48);
+
+      while (lastGenX < width + 500) {
+        addSegment(lastGenX < 650 ? 0 : null, startGap);
+      }
+
+      scoreText.textContent = 'SKOR: 0m';
+      updateBestLabel();
+      updatePowerupUI();
+    }
+
+    function addSegment(forcedSlope = null, forcedGap = null) {
+      const cfg = DIFFICULTIES[currentDiff];
+      const gap = forcedGap !== null
+        ? forcedGap
+        : Math.max(cfg.minGap, Math.min(cfg.startGap - 10, height * 0.46) - distanceMeters * cfg.shrink);
+
+      const slope = forcedSlope !== null
+        ? forcedSlope
+        : cfg.slopes[Math.floor(Math.random() * cfg.slopes.length)];
+
+      let nextCenterY = lastCenterY + slope * STEP_X * 0.85;
+      const margin = gap / 2 + 45;
+      nextCenterY = Math.max(margin, Math.min(height - margin, nextCenterY));
+
+      segments.push({
+        x: lastGenX,
+        topY: nextCenterY - gap / 2,
+        bottomY: nextCenterY + gap / 2
+      });
+
+      const hasObstacle = forcedSlope === null && gap > 155 && Math.random() < cfg.obsChance;
+      if (hasObstacle) {
+        obstacles.push({
+          x: lastGenX,
+          y: nextCenterY,
+          size: currentDiff === 'extreme' ? 18 : 21
+        });
+      }
+
+      if (forcedSlope === null && lastGenX > 420 && Math.random() < 0.34) {
+        const coinY = hasObstacle
+          ? nextCenterY + (Math.random() > 0.5 ? -gap * 0.24 : gap * 0.24)
+          : nextCenterY;
+        spawnCoinCluster(lastGenX + 25, coinY, gap);
+      }
+
+      lastCenterY = nextCenterY;
+      lastGenX += STEP_X;
+    }
+
+    function spawnSparks(x, y, count, speedScale = 1, forceGold = false) {
+      const isExt = currentDiff === 'extreme';
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (110 + Math.random() * 400) * speedScale;
+        let col = Math.random() > 0.35 ? (isExt ? '#ffbe0b' : '#d896ff') : '#ffffff';
+        if (forceGold) col = Math.random() > 0.25 ? '#ffbe0b' : '#ffffff';
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.42 + Math.random() * 0.38,
+          maxLife: 0.8,
+          size: 4.5 + Math.random() * 5.5,
+          color: col
+        });
+      }
+    }
+
+    function triggerGameOver() {
+      state = 'GAMEOVER';
+      isHolding = false;
+      ghostTimer = 0;
+      magnetTimer = 0;
+      outOfBoundsInGhost = false;
+      shakeTime = currentDiff === 'extreme' ? 0.44 : 0.3;
+      playCrashSound();
+      saveCoins();
+      updatePowerupUI();
+
+      const finalScore = Math.floor(distanceMeters);
+      const isNewRecord = finalScore > 0 && finalScore > bestScores[currentDiff];
+
+      if (isNewRecord) {
+        bestScores[currentDiff] = finalScore;
+        try {
+          localStorage.setItem('gd_wave_best_modes', JSON.stringify(bestScores));
+        } catch (e) {}
+        updateBestLabel();
+        newRecordBadge.classList.add('show');
+        playRecordFanfare();
+        spawnSparks(player.x, player.y, 65, 1.5, true);
+      } else {
+        newRecordBadge.classList.remove('show');
+        spawnSparks(player.x, player.y, 42, 1.25, false);
+      }
+
+      titleText.textContent = isNewRecord ? 'YENI REKOR! • ÇARPTIN!' : 'ÇARPTIN!';
+      subText.textContent = `${DIFFICULTIES[currentDiff].name} Modu — Skorun: ${finalScore}m  |  Rekor: ${bestScores[currentDiff]}m`;
+      overlay.classList.remove('hidden');
+    }
+
+    diffBtns.forEach((btn) => {
+      const selectDiff = (e) => {
+        e.stopPropagation();
+        if (e.type === 'touchstart') lastTouchTime = Date.now();
+        currentDiff = btn.dataset.diff;
+        diffBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        state = 'START';
+        isHolding = false;
+        ghostTimer = 0;
+        magnetTimer = 0;
+        initAudio();
+        playTone(currentDiff === 'soft' ? 420 : 520, null, 0.06, 'sine', 0.08);
+        titleText.textContent = currentDiff === 'extreme' ? 'EXTREME WAVE' : 'WAVE MODE';
+        subText.textContent = currentDiff === 'extreme'
+          ? 'DİKKAT: Nether hızı ve dar tüneller! Başlamak için bas veya SPACE tuşla'
+          : `${DIFFICULTIES[currentDiff].name} Modu — Başlamak için ekrana bas veya SPACE'e bas`;
+        overlay.classList.remove('hidden');
+        resetGame();
+      };
+      btn.addEventListener('touchstart', selectDiff, { passive: true });
+      btn.addEventListener('mousedown', (e) => {
+        if (Date.now() - lastTouchTime < 400) return;
+        selectDiff(e);
+      });
+    });
+
+    const handleMagnetClick = (e) => {
+      e.stopPropagation();
+      if (e.type === 'touchstart') lastTouchTime = Date.now();
+      initAudio();
+      buyMagnetMode();
+    };
+    magnetBtn.addEventListener('touchstart', handleMagnetClick, { passive: true });
+    magnetBtn.addEventListener('mousedown', (e) => {
+      if (Date.now() - lastTouchTime < 400) return;
+      handleMagnetClick(e);
+    });
+
+    const handleGhostClick = (e) => {
+      e.stopPropagation();
+      if (e.type === 'touchstart') lastTouchTime = Date.now();
+      initAudio();
+      buyGhostMode();
+    };
+    ghostBtn.addEventListener('touchstart', handleGhostClick, { passive: true });
+    ghostBtn.addEventListener('mousedown', (e) => {
+      if (Date.now() - lastTouchTime < 400) return;
+      handleGhostClick(e);
+    });
+
+    const toggleSound = (e) => {
+      e.stopPropagation();
+      if (e.type === 'touchstart') lastTouchTime = Date.now();
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? 'SES: AÇIK' : 'SES: KAPALI';
+      if (soundEnabled) {
+        initAudio();
+        playTone(660, 880, 0.08, 'sine', 0.09);
+      }
+    };
+    soundBtn.addEventListener('touchstart', toggleSound, { passive: true });
+    soundBtn.addEventListener('mousedown', (e) => {
+      if (Date.now() - lastTouchTime < 400) return;
+      toggleSound(e);
+    });
+
+    function isActionKey(e) {
+      return (
+        e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32 ||
+        e.code === 'ArrowUp' || e.key === 'ArrowUp' || e.keyCode === 38 ||
+        e.code === 'KeyW' || e.key === 'w' || e.key === 'W' || e.keyCode === 87
+      );
+    }
+
+    function handlePress(e) {
+      if (e && e.target && e.target.closest && e.target.closest('#cornerDiff')) return;
+
+      if (e && e.type === 'keydown') {
+        if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          initAudio();
+          buyMagnetMode();
+          return;
+        }
+        if (e.code === 'KeyG' || e.key === 'g' || e.key === 'G') {
+          e.preventDefault();
+          initAudio();
+          buyGhostMode();
+          return;
+        }
+        if (!isActionKey(e)) return;
+        e.preventDefault();
+        if (e.repeat) return;
+      }
+
+      initAudio();
+      if (state === 'START' || state === 'GAMEOVER') {
+        resetGame();
+        state = 'PLAYING';
+        overlay.classList.add('hidden');
+      }
+      isHolding = true;
+    }
+
+    function handleRelease(e) {
+      if (e && e.type === 'keyup') {
+        if (!isActionKey(e)) return;
+        e.preventDefault();
+      }
+      isHolding = false;
+    }
+
+    document.addEventListener('keydown', handlePress, { passive: false });
+    document.addEventListener('keyup', handleRelease, { passive: false });
+
+    document.addEventListener('touchstart', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#cornerDiff')) return;
+      lastTouchTime = Date.now();
+      if (e.cancelable) e.preventDefault();
+      handlePress(e);
+    }, { passive: false });
+
+    document.addEventListener('touchend', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#cornerDiff')) return;
+      if (e.cancelable) e.preventDefault();
+      handleRelease(e);
+    }, { passive: false });
+
+    document.addEventListener('mousedown', (e) => {
+      if (Date.now() - lastTouchTime < 400) return;
+      handlePress(e);
+    });
+    document.addEventListener('mouseup', handleRelease);
+    window.addEventListener('blur', () => { isHolding = false; });
+
+    function update(dt) {
+      const cfg = DIFFICULTIES[currentDiff];
+
+      mcScrollX = (mcScrollX + currentSpeed * 0.28 * dt) % MC_TILE;
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      if (shakeTime > 0) shakeTime -= dt;
+      if (hitCooldown > 0) hitCooldown -= dt;
+      if (state !== 'PLAYING') return;
+
+      if (ghostTimer > 0) {
+        ghostTimer = Math.max(0, ghostTimer - dt);
+      }
+      if (magnetTimer > 0) {
+        magnetTimer = Math.max(0, magnetTimer - dt);
+      }
+      if (ghostTimer > 0 || magnetTimer > 0) {
+        updatePowerupUI();
+      }
+
+      const stepGap = currentDiff === 'extreme' ? 0.145 : currentDiff === 'soft' ? 0.24 : currentDiff === 'easy' ? 0.21 : 0.175;
+      musicTimer += dt;
+      if (musicTimer >= stepGap) {
+        musicTimer = 0;
+        playMusicStep(musicStep++);
+      }
+
+      distanceMeters += (currentSpeed * dt) / 55;
+      currentSpeed = cfg.baseSpeed + Math.min(cfg.maxBonus, distanceMeters * 1.4);
+      scoreText.textContent = `SKOR: ${Math.floor(distanceMeters)}m`;
+
+      if (isHolding !== lastHoldState) {
+        trail.push({ x: player.x, y: player.y });
+        lastHoldState = isHolding;
+        spawnSparks(player.x, player.y, 7, 0.5);
+        playTurnSound(isHolding);
+      }
+
+      const vy = isHolding ? -currentSpeed : currentSpeed;
+      player.y += vy * dt;
+
+      const isOutOfMap = player.y < 0 || player.y > height;
+      const wasOut = outOfBoundsInGhost;
+      outOfBoundsInGhost = ghostTimer > 0 && isOutOfMap;
+      if (outOfBoundsInGhost !== wasOut) {
+        updatePowerupUI();
+      }
+
+      if (ghostTimer <= 0) {
+        player.y = Math.max(player.radius + 8, Math.min(height - player.radius - 8, player.y));
+      }
+
+      const targetAngle = isHolding ? -Math.PI / 4 : Math.PI / 4;
+      player.angle += (targetAngle - player.angle) * Math.min(1, 28 * dt);
+
+      const dx = currentSpeed * dt;
+      lastGenX -= dx;
+
+      for (const seg of segments) seg.x -= dx;
+      for (const obs of obstacles) obs.x -= dx;
+      for (const c of coinItems) c.x -= dx;
+      for (const pt of trail) pt.x -= dx;
+
+      while (lastGenX < width + 500) {
+        addSegment();
+      }
+      if (segments.length > 2 && segments[1].x < -STEP_X) {
+        segments.shift();
+      }
+      while (obstacles.length > 0 && obstacles[0].x < -60) {
+        obstacles.shift();
+      }
+      while (trail.length > 2 && trail[1].x < -60) {
+        trail.shift();
+      }
+
+      const canEarnCoins = !(ghostTimer > 0 && isOutOfMap);
+      for (let i = coinItems.length - 1; i >= 0; i--) {
+        const c = coinItems[i];
+        if (c.collected || c.x < -60) {
+          coinItems.splice(i, 1);
+          continue;
+        }
+
+        const dxCoin = player.x - c.x;
+        const dyCoin = player.y - c.y;
+        const distCoin = Math.hypot(dxCoin, dyCoin);
+
+        if (magnetTimer > 0 && distCoin < MAGNET_RADIUS && distCoin > 1) {
+          const pullSpeed = 620;
+          c.x += (dxCoin / distCoin) * pullSpeed * dt;
+          c.y += (dyCoin / distCoin) * pullSpeed * dt;
+        }
+
+        const pickRadius = player.radius + (c.isGold ? 16 : 13);
+        if (Math.hypot(player.x - c.x, player.y - c.y) < pickRadius) {
+          c.collected = true;
+          if (canEarnCoins) {
+            coins += 1;
+            saveCoins();
+            updatePowerupUI();
+            playCoinSound();
+            spawnSparks(c.x, c.y, 10, 0.65, true);
+          }
+          coinItems.splice(i, 1);
+        }
+      }
+
+      let collided = false;
+      for (let i = 0; i < segments.length - 1; i++) {
+        const s1 = segments[i];
+        const s2 = segments[i + 1];
+        if (player.x >= s1.x && player.x <= s2.x) {
+          const t = (player.x - s1.x) / (s2.x - s1.x);
+          const ceilY = s1.topY + t * (s2.topY - s1.topY);
+          const floorY = s1.bottomY + t * (s2.bottomY - s1.bottomY);
+
+          if (player.y - player.radius <= ceilY || player.y + player.radius >= floorY) {
+            collided = true;
+          }
+          break;
+        }
+      }
+
+      if (!collided) {
+        for (const obs of obstacles) {
+          const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+          if (dist < player.radius + obs.size * 0.78) {
+            collided = true;
+            break;
+          }
+        }
+      }
+
+      if (collided) {
+        if (ghostTimer > 0) {
+          if (hitCooldown <= 0) {
+            hitCooldown = 0.25;
+            spawnSparks(player.x, player.y, 10, 0.75, false);
+          }
+        } else {
+          triggerGameOver();
+        }
+      }
+    }
+
+    function draw() {
+      const isExtreme = currentDiff === 'extreme';
+      const isSoft = currentDiff === 'soft';
+      const isGhost = ghostTimer > 0;
+      const isMagnet = magnetTimer > 0;
+      const mainNeon = isGhost ? '#7dd3fc' : isMagnet ? '#f472b6' : (isExtreme ? '#ffbe0b' : isSoft ? '#80ed99' : '#d896ff');
+      const wallNeon = isExtreme ? '#ff0a54' : isSoft ? '#38b000' : '#ff2a85';
+      const wallFill = isExtreme ? '#290818' : isSoft ? '#0c2414' : '#0e1736';
+
+      ctx.save();
+
+      if (shakeTime > 0) {
+        const mag = shakeTime * 32;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      ctx.fillStyle = isExtreme ? '#190509' : '#3a8ee6';
+      ctx.fillRect(0, 0, width, height);
+
+      for (const blk of mcBlocks) {
+        const bx = blk.col * MC_TILE - mcScrollX;
+        const by = blk.row * MC_TILE;
+        if (bx + MC_TILE < -MC_TILE || bx > width + MC_TILE || by > height + MC_TILE) continue;
+        drawMcTile(bx, by, MC_TILE, blk, isExtreme);
+      }
+
+      if (segments.length > 1) {
+        ctx.fillStyle = wallFill;
+        ctx.beginPath();
+        ctx.moveTo(segments[0].x, 0);
+        for (const seg of segments) ctx.lineTo(seg.x, seg.topY);
+        ctx.lineTo(segments[segments.length - 1].x, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(segments[0].x, height);
+        for (const seg of segments) ctx.lineTo(seg.x, seg.bottomY);
+        ctx.lineTo(segments[segments.length - 1].x, height);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = wallNeon;
+        ctx.lineWidth = 5.5;
+        ctx.shadowColor = wallNeon;
+        ctx.shadowBlur = 16;
+
+        ctx.beginPath();
+        segments.forEach((seg, idx) => idx === 0 ? ctx.moveTo(seg.x, seg.topY) : ctx.lineTo(seg.x, seg.topY));
+        ctx.stroke();
+
+        ctx.beginPath();
+        segments.forEach((seg, idx) => idx === 0 ? ctx.moveTo(seg.x, seg.bottomY) : ctx.lineTo(seg.x, seg.bottomY));
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+      }
+
+      drawCoins();
+
+      for (const obs of obstacles) {
+        ctx.save();
+        ctx.translate(obs.x, obs.y);
+        ctx.fillStyle = '#1a0b2e';
+        ctx.strokeStyle = wallNeon;
+        ctx.lineWidth = 4;
+        ctx.shadowColor = wallNeon;
+        ctx.shadowBlur = 14;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -obs.size);
+        ctx.lineTo(obs.size, 0);
+        ctx.lineTo(0, obs.size);
+        ctx.lineTo(-obs.size, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state !== 'GAMEOVER' && trail.length > 0) {
+        ctx.save();
+        if (isGhost) ctx.globalAlpha = 0.65;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.strokeStyle = mainNeon;
+        ctx.lineWidth = 14;
+        ctx.shadowColor = mainNeon;
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.moveTo(trail[0].x, trail[0].y);
+        for (let i = 1; i < trail.length; i++) {
+          ctx.lineTo(trail[i].x, trail[i].y);
+        }
+        ctx.lineTo(player.x, player.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5.5;
+        ctx.shadowBlur = 0;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state !== 'GAMEOVER') {
+        drawEndRod();
+      }
+
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 12;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
+
+    resetGame();
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
