@@ -164,8 +164,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: rgba(7, 9, 19, 0.52);
-      backdrop-filter: blur(3px);
+      background: rgba(7, 9, 19, 0.34);
       text-align: center;
       cursor: pointer;
       z-index: 20;
@@ -230,16 +229,16 @@
     <div class="stats">
       <div id="scoreText">SKOR: 0m</div>
       <div id="coinText">PARA: 0</div>
-      <div id="bestText">REKOR (ORTA): 0m</div>
+      <div id="bestText">REKOR (YUMUŞAK): 0m</div>
       <div class="status-row">
         <div id="magnetStatus" class="status-badge">MIKNATIS: 25s</div>
         <div id="ghostStatus" class="status-badge">HAYALET: 20s</div>
       </div>
     </div>
     <div id="cornerDiff">
-      <button class="diff-btn" type="button" data-diff="soft">YUMUŞAK</button>
+      <button class="diff-btn active" type="button" data-diff="soft">YUMUŞAK</button>
       <button class="diff-btn" type="button" data-diff="easy">KOLAY</button>
-      <button class="diff-btn active" type="button" data-diff="medium">ORTA</button>
+      <button class="diff-btn" type="button" data-diff="medium">ORTA</button>
       <button class="diff-btn" type="button" data-diff="hard">ZOR</button>
       <button class="diff-btn" type="button" data-diff="extreme">EXTREME</button>
       <button class="diff-btn" type="button" id="magnetBtn">MIKNATIS AL (30)</button>
@@ -251,7 +250,7 @@
   <div id="overlay">
     <div id="newRecordBadge">YENI REKOR!</div>
     <h1 id="titleText">WAVE MODE</h1>
-    <p id="subText">Yoldaki paraları topla • 30 Para: Mıknatıs (25s) • 40 Para: Hayalet (20s)</p>
+    <p id="subText">YUMUŞAK Mod (Yavaş &amp; Sakin) • 30 Para: Mıknatıs (25s) • 40 Para: Hayalet (20s)</p>
     <div class="pulse">[ Başlamak için Ekrana Bas veya SPACE Tuşuna Bas ]</div>
   </div>
 
@@ -281,10 +280,40 @@
     const GHOST_COST = 40;
     const GHOST_DURATION_SEC = 20;
 
+    // --- BÜYÜK MİNECRAFT ARKA PLAN SİSTEMİ ---
+    const MC_TILE = 72;
+    let mcScrollX = 0;
+    let mcBlocks = [];
+
     let width, height;
+    function initMcBg() {
+      mcBlocks = [];
+      const cols = Math.ceil(width / MC_TILE) + 4;
+      const rows = Math.ceil(height / MC_TILE) + 2;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const rnd = Math.random();
+          let type = 'stone';
+          if (r <= 1) type = rnd > 0.35 ? 'sky' : 'cloud';
+          else if (r === 2) type = 'grass';
+          else if (r <= 4) type = rnd > 0.15 ? 'dirt' : 'ore_coal';
+          else if (rnd < 0.1) type = 'ore_diamond';
+          else if (rnd < 0.2) type = 'ore_gold';
+          else if (rnd < 0.3) type = 'ore_redstone';
+
+          mcBlocks.push({
+            col: c,
+            row: r,
+            type
+          });
+        }
+      }
+    }
+
     function resize() {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
+      initMcBg();
     }
     window.addEventListener('resize', resize);
     resize();
@@ -367,8 +396,8 @@
     const BASS_NOTES = [110, 110, 130.81, 130.81, 146.83, 146.83, 164.81, 146.83];
 
     function playMusicStep(step) {
-      const pitchMult = currentDiff === 'extreme' ? 1.18 : currentDiff === 'soft' ? 0.85 : currentDiff === 'easy' ? 0.92 : 1.0;
-      const volMult = currentDiff === 'soft' ? 0.72 : 1.0;
+      const pitchMult = currentDiff === 'extreme' ? 1.18 : currentDiff === 'soft' ? 0.78 : currentDiff === 'easy' ? 0.92 : 1.0;
+      const volMult = currentDiff === 'soft' ? 0.65 : 1.0;
       const bassFreq = BASS_NOTES[step % BASS_NOTES.length] * pitchMult;
       playTone(bassFreq, null, 0.14, 'sawtooth', 0.042 * volMult);
 
@@ -381,18 +410,24 @@
     const DIFFICULTIES = {
       soft: {
         name: 'YUMUŞAK',
-        baseSpeed: 280,
-        maxBonus: 150,
-        startGap: 370,
-        minGap: 230,
-        shrink: 0.22,
-        slopes: [-0.45, -0.25, 0, 0.25, 0.45],
-        obsChance: 0.06
+        baseSpeed: 165,
+        maxBonus: 75,
+        accelRate: 0.65,
+        distanceDivisor: 95,
+        bgFactor: 0.18,
+        startGap: 410,
+        minGap: 265,
+        shrink: 0.12,
+        slopes: [-0.32, -0.16, 0, 0.16, 0.32],
+        obsChance: 0.04
       },
       easy: {
         name: 'KOLAY',
         baseSpeed: 360,
         maxBonus: 220,
+        accelRate: 1.4,
+        distanceDivisor: 55,
+        bgFactor: 0.28,
         startGap: 320,
         minGap: 185,
         shrink: 0.45,
@@ -403,6 +438,9 @@
         name: 'ORTA',
         baseSpeed: 460,
         maxBonus: 320,
+        accelRate: 1.4,
+        distanceDivisor: 55,
+        bgFactor: 0.28,
         startGap: 280,
         minGap: 145,
         shrink: 0.7,
@@ -413,6 +451,9 @@
         name: 'ZOR',
         baseSpeed: 580,
         maxBonus: 380,
+        accelRate: 1.4,
+        distanceDivisor: 55,
+        bgFactor: 0.28,
         startGap: 245,
         minGap: 122,
         shrink: 0.9,
@@ -423,6 +464,9 @@
         name: 'EXTREME',
         baseSpeed: 740,
         maxBonus: 480,
+        accelRate: 1.4,
+        distanceDivisor: 55,
+        bgFactor: 0.28,
         startGap: 195,
         minGap: 92,
         shrink: 1.35,
@@ -431,7 +475,7 @@
       }
     };
 
-    let currentDiff = 'medium';
+    let currentDiff = 'soft';
     let bestScores = { soft: 0, easy: 0, medium: 0, hard: 0, extreme: 0 };
     let coins = 0;
 
@@ -463,6 +507,8 @@
     let distanceMeters = 0;
     let ghostTimer = 0;
     let magnetTimer = 0;
+    let pendingGhostStart = false;
+    let pendingMagnetStart = false;
     let hitCooldown = 0;
     let outOfBoundsInGhost = false;
     let lastTouchTime = 0;
@@ -486,43 +532,13 @@
     let lastGenX = 0;
     let lastCenterY = 0;
 
-    // --- BÜYÜK MİNECRAFT ARKA PLAN SİSTEMİ ---
-    const MC_TILE = 72;
-    let mcScrollX = 0;
-    let mcBlocks = [];
-
-    function initMcBg() {
-      mcBlocks = [];
-      const cols = Math.ceil(width / MC_TILE) + 4;
-      const rows = Math.ceil(height / MC_TILE) + 2;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const rnd = Math.random();
-          let type = 'stone';
-          if (r <= 1) type = rnd > 0.35 ? 'sky' : 'cloud';
-          else if (r === 2) type = 'grass';
-          else if (r <= 4) type = rnd > 0.15 ? 'dirt' : 'ore_coal';
-          else if (rnd < 0.1) type = 'ore_diamond';
-          else if (rnd < 0.2) type = 'ore_gold';
-          else if (rnd < 0.3) type = 'ore_redstone';
-
-          mcBlocks.push({
-            col: c,
-            row: r,
-            type
-          });
-        }
-      }
-    }
-    initMcBg();
-
     function drawMcTile(x, y, size, blk, isNether) {
       const p = size / 8;
       if (!isNether) {
         if (blk.type === 'sky') {
           ctx.fillStyle = '#4da6ff';
           ctx.fillRect(x, y, size, size);
-          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
           ctx.fillRect(x + p, y + p, p * 2, p * 2);
         } else if (blk.type === 'cloud') {
           ctx.fillStyle = '#eef6ff';
@@ -589,8 +605,9 @@
         }
       }
 
-      ctx.fillStyle = 'rgba(5, 8, 18, 0.5)';
-      ctx.fillRect(x, y, size, size);
+      ctx.strokeStyle = 'rgba(5, 8, 18, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, size, size);
     }
 
     function drawEndRod() {
@@ -673,18 +690,22 @@
     function updatePowerupUI() {
       coinText.textContent = `PARA: ${coins}`;
 
-      const canBuyMagnet = coins >= MAGNET_COST && magnetTimer <= 0;
+      const canBuyMagnet = coins >= MAGNET_COST && magnetTimer <= 0 && !pendingMagnetStart;
       magnetBtn.classList.toggle('ready', canBuyMagnet);
       if (magnetTimer > 0) {
         magnetBtn.textContent = `MIKNATIS AKTİF (${Math.ceil(magnetTimer)}s)`;
         magnetStatus.classList.add('active');
         magnetStatus.textContent = `MIKNATIS: ${Math.ceil(magnetTimer)}s`;
+      } else if (pendingMagnetStart) {
+        magnetBtn.textContent = `MIKNATIS HAZIR (${MAGNET_DURATION_SEC}s)`;
+        magnetStatus.classList.add('active');
+        magnetStatus.textContent = `MIKNATIS HAZIR: ${MAGNET_DURATION_SEC}s`;
       } else {
         magnetBtn.textContent = `MIKNATIS AL (${MAGNET_COST})`;
         magnetStatus.classList.remove('active');
       }
 
-      const canBuyGhost = coins >= GHOST_COST && ghostTimer <= 0;
+      const canBuyGhost = coins >= GHOST_COST && ghostTimer <= 0 && !pendingGhostStart;
       ghostBtn.classList.toggle('ready', canBuyGhost);
       if (ghostTimer > 0) {
         ghostBtn.textContent = `HAYALET AKTİF (${Math.ceil(ghostTimer)}s)`;
@@ -692,6 +713,10 @@
         ghostStatus.textContent = outOfBoundsInGhost
           ? `HAYALET: ${Math.ceil(ghostTimer)}s (HARİTA DIŞI • PARA YOK)`
           : `HAYALET: ${Math.ceil(ghostTimer)}s (ÖLÜMSÜZ)`;
+      } else if (pendingGhostStart) {
+        ghostBtn.textContent = `HAYALET HAZIR (${GHOST_DURATION_SEC}s)`;
+        ghostStatus.classList.add('active');
+        ghostStatus.textContent = `HAYALET HAZIR: ${GHOST_DURATION_SEC}s (ÖLÜMSÜZ)`;
       } else {
         ghostBtn.textContent = `HAYALET AL (${GHOST_COST})`;
         ghostStatus.classList.remove('active');
@@ -699,20 +724,28 @@
     }
 
     function buyMagnetMode() {
-      if (coins < MAGNET_COST || magnetTimer > 0) return;
+      if (coins < MAGNET_COST || magnetTimer > 0 || pendingMagnetStart) return;
       coins -= MAGNET_COST;
       saveCoins();
-      magnetTimer = MAGNET_DURATION_SEC;
+      if (state === 'PLAYING') {
+        magnetTimer = MAGNET_DURATION_SEC;
+      } else {
+        pendingMagnetStart = true;
+      }
       playMagnetSound();
       spawnSparks(player.x, player.y, 24, 1.0, true);
       updatePowerupUI();
     }
 
     function buyGhostMode() {
-      if (coins < GHOST_COST || ghostTimer > 0) return;
+      if (coins < GHOST_COST || ghostTimer > 0 || pendingGhostStart) return;
       coins -= GHOST_COST;
       saveCoins();
-      ghostTimer = GHOST_DURATION_SEC;
+      if (state === 'PLAYING') {
+        ghostTimer = GHOST_DURATION_SEC;
+      } else {
+        pendingGhostStart = true;
+      }
       playGhostSound();
       spawnSparks(player.x, player.y, 28, 1.1, false);
       updatePowerupUI();
@@ -755,11 +788,13 @@
       }
     }
 
-    function resetGame() {
+    function resetGame(activatePending = false) {
       const cfg = DIFFICULTIES[currentDiff];
       distanceMeters = 0;
-      ghostTimer = 0;
-      magnetTimer = 0;
+      ghostTimer = activatePending && pendingGhostStart ? GHOST_DURATION_SEC : 0;
+      magnetTimer = activatePending && pendingMagnetStart ? MAGNET_DURATION_SEC : 0;
+      pendingGhostStart = false;
+      pendingMagnetStart = false;
       hitCooldown = 0;
       outOfBoundsInGhost = false;
       currentSpeed = cfg.baseSpeed;
@@ -856,6 +891,8 @@
       isHolding = false;
       ghostTimer = 0;
       magnetTimer = 0;
+      pendingGhostStart = false;
+      pendingMagnetStart = false;
       outOfBoundsInGhost = false;
       shakeTime = currentDiff === 'extreme' ? 0.44 : 0.3;
       playCrashSound();
@@ -894,14 +931,18 @@
         isHolding = false;
         ghostTimer = 0;
         magnetTimer = 0;
+        pendingGhostStart = false;
+        pendingMagnetStart = false;
         initAudio();
         playTone(currentDiff === 'soft' ? 420 : 520, null, 0.06, 'sine', 0.08);
         titleText.textContent = currentDiff === 'extreme' ? 'EXTREME WAVE' : 'WAVE MODE';
         subText.textContent = currentDiff === 'extreme'
           ? 'DİKKAT: Nether hızı ve dar tüneller! Başlamak için bas veya SPACE tuşla'
-          : `${DIFFICULTIES[currentDiff].name} Modu — Başlamak için ekrana bas veya SPACE'e bas`;
+          : currentDiff === 'soft'
+            ? 'YUMUŞAK Mod (Yavaş & Sakin) • 30 Para: Mıknatıs (25s) • 40 Para: Hayalet (20s)'
+            : `${DIFFICULTIES[currentDiff].name} Modu — Başlamak için ekrana bas veya SPACE'e bas`;
         overlay.classList.remove('hidden');
-        resetGame();
+        resetGame(false);
       };
       btn.addEventListener('touchstart', selectDiff, { passive: true });
       btn.addEventListener('mousedown', (e) => {
@@ -981,7 +1022,7 @@
 
       initAudio();
       if (state === 'START' || state === 'GAMEOVER') {
-        resetGame();
+        resetGame(true);
         state = 'PLAYING';
         overlay.classList.add('hidden');
       }
@@ -1022,7 +1063,7 @@
     function update(dt) {
       const cfg = DIFFICULTIES[currentDiff];
 
-      mcScrollX = (mcScrollX + currentSpeed * 0.28 * dt) % MC_TILE;
+      mcScrollX = (mcScrollX + currentSpeed * cfg.bgFactor * dt) % MC_TILE;
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
@@ -1046,15 +1087,15 @@
         updatePowerupUI();
       }
 
-      const stepGap = currentDiff === 'extreme' ? 0.145 : currentDiff === 'soft' ? 0.24 : currentDiff === 'easy' ? 0.21 : 0.175;
+      const stepGap = currentDiff === 'extreme' ? 0.145 : currentDiff === 'soft' ? 0.32 : currentDiff === 'easy' ? 0.21 : 0.175;
       musicTimer += dt;
       if (musicTimer >= stepGap) {
         musicTimer = 0;
         playMusicStep(musicStep++);
       }
 
-      distanceMeters += (currentSpeed * dt) / 55;
-      currentSpeed = cfg.baseSpeed + Math.min(cfg.maxBonus, distanceMeters * 1.4);
+      distanceMeters += (currentSpeed * dt) / cfg.distanceDivisor;
+      currentSpeed = cfg.baseSpeed + Math.min(cfg.maxBonus, distanceMeters * cfg.accelRate);
       scoreText.textContent = `SKOR: ${Math.floor(distanceMeters)}m`;
 
       if (isHolding !== lastHoldState) {
@@ -1179,7 +1220,7 @@
       const isMagnet = magnetTimer > 0;
       const mainNeon = isGhost ? '#7dd3fc' : isMagnet ? '#f472b6' : (isExtreme ? '#ffbe0b' : isSoft ? '#80ed99' : '#d896ff');
       const wallNeon = isExtreme ? '#ff0a54' : isSoft ? '#38b000' : '#ff2a85';
-      const wallFill = isExtreme ? '#290818' : isSoft ? '#0c2414' : '#0e1736';
+      const wallFill = isExtreme ? 'rgba(41, 8, 24, 0.72)' : isSoft ? 'rgba(12, 36, 20, 0.68)' : 'rgba(14, 23, 54, 0.72)';
 
       ctx.save();
 
@@ -1294,7 +1335,7 @@
       ctx.restore();
     }
 
-    resetGame();
+    resetGame(false);
     let lastTime = performance.now();
     function loop(now) {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
